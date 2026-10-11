@@ -40,87 +40,94 @@ cookies = {
 }
 
 DISTRICT_IDS = {
-    "Quận 1": 1,
-    "Quận 2": 4,
-    "Quận 3": 5,
-    "Quận 4": 6,
-    "Quận 5": 7,
-    "Quận 6": 8,
-    "Quận 7": 9,
-    "Quận 8": 10,
-    "Quận 9": 11,
-    "Quận 10": 12,
-    "Quận 11": 13,
-    "Quận 12": 14,
-    "Quận Bình Thạnh": 15,
-    "Quận Tân Bình": 16,
-    "Quận Phú Nhuận": 17,
-    "Quận Tân Phú": 19,
-    "Quận Gò Vấp": 2,
-    "Quận Bình Tân": 18,
-    "Quận Thủ Đức": 693,
-    "Bình chánh": 696,
-    "Quận Nhà Bè": 699,
-    "Quận Hóc Môn": 695,
-    "Quận Củ Chi": 694,
-    "Quận Cần Giờ": 698
+    "Quan_1": 1,
+    "Quan_2": 4,
+    "Quan_3": 5,
+    "Quan_4": 6,
+    "Quan_5": 7,
+    "Quan_6": 8,
+    "Quan_7": 9,
+    "Quan_8": 10,
+    "Quan_9": 11,
+    "Quan_10": 12,
+    "Quan_11": 13,
+    "Quan_12": 14,
+    "Quan_Binh_Thanh": 15,
+    "Quan_Tan_Binh": 16,
+    "Quan_Phu_Nhuan": 17,
+    "Quan_Tan_Phu": 19,
+    "Quan_Go_Vap": 2,
+    "Quan_Binh_Tan": 18,
+    "Quan_Thu_Duc": 693
+}
+
+CATE_IDS = {
+    "Nhà Hàng": 1,
+    "Ăn vặt & Vỉa hè": 11,
+    "Cafe & Dessert": 2,
+    "Quán ăn": 3,
+    "Tiệm bánh": 6,
+    "Các Món Chay": 56
 }
 
 def crawl_restaurants_list(total_pages):
-    for key, value in DISTRICT_IDS.items():
+    for district, district_id in DISTRICT_IDS.items():
         restaurant_list = []
-        print(f"\n Đang thu thập dữ liệu từ quận {key}...")
+        print(f"Đang thu thập dữ liệu từ {district}.")
 
-        try:
-            for page in range(1, total_pages + 1):
-                params = {
-                "t": int(time.time() * 1000),
-                "page": page,
-                "lat": "10.823099",
-                "lon": "106.629664",
-                "count": 500,
-                "districtId": value,
-                "cateId": "",
-                "cuisineId": "",
-                "isReputation": "",
-                "type": "1"
-                }
+        for cate, cate_id in CATE_IDS.items():
+            print(f"Đang thu thập dữ liệu từ {cate}.")
 
-                response = requests.get(BASE_URL, headers=headers, cookies=cookies, params=params, timeout=15)
+            try:
+                for page in range(1, total_pages + 1):
+                    params = {
+                    "t": int(time.time() * 1000),
+                    "page": page,
+                    "lat": "10.823099",
+                    "lon": "106.629664",
+                    "count": 300,
+                    "districtId": district_id,
+                    "cateId": cate_id,
+                    "cuisineId": "",
+                    "isReputation": "",
+                    "type": "1"
+                    }
 
-                if response.status_code == 200 and response.text.strip():
-                    data = response.json()
-                    items = data.get("Items", []) or data.get("Data", [])
+                    response = requests.get(BASE_URL, headers=headers, cookies=cookies, params=params, timeout=15)
 
-                    for item in items:
-                        res_info = {
-                            "Id": item.get("Id"),
-                            "Name": item.get("Name"),
-                            "Url": item.get("Url"),
-                            "Address": item.get("Address"),
-                            "AvgRating": item.get("AvgRating"),
-                            "TotalReviews": item.get("TotalReviews"),
-                            "Latitude": item.get("Latitude"),
-                            "Longitude": item.get("Longitude"),
-                            "Distance": item.get("Distance"),
-                            "District": key
-                        }
-                        restaurant_list.append(res_info)
+                    if response.status_code == 200 and response.text.strip():
+                        data = response.json()
+                        items = data.get("Items", []) or data.get("Data", [])
 
-                    print(f"Trang {page}: Lấy được {len(items)} quán.")
-                else:
-                    print(f"Trang {page} lỗi hoặc rỗng! Mã trạng thái: {response.status_code}")
+                        for item in items:
+                            res_info = {
+                                "Id": item.get("Id"),
+                                "Name": item.get("Name"),
+                                "Url": item.get("Url"),
+                                "Address": item.get("Address"),
+                                "AvgRating": item.get("AvgRating"),
+                                "TotalReviews": item.get("TotalReviews"),
+                                "Latitude": item.get("Latitude"),
+                                "Longitude": item.get("Longitude"),
+                                "Distance": item.get("Distance"),
+                                "District": district,
+                                "Category": cate
+                            }
+                            restaurant_list.append(res_info)
 
-                time.sleep(3)
-            
-            if restaurant_list:
-                output_file = os.path.join(OUTPUT_DIR, f"restaurants_from_{key}.json")
-                with open(output_file, "w", encoding="utf-8") as f:
-                    json.dump(restaurant_list, f, ensure_ascii=False, indent=4)
-                print(f"==> Thu thập thành công {len(restaurant_list)} quán của quận {key} vào {output_file}")
+                    else:
+                        print(f"Trang lỗi hoặc rỗng! Mã trạng thái: {response.status_code}")
 
-        except Exception as e:
-            print(f"Lỗi truy xuất của quận {key}: {e}")
+                    time.sleep(2)
+
+            except Exception as e:
+                print(f"Lỗi truy xuất của quận {district} và {cate}: {e}\n")
+
+        output_file = os.path.join(OUTPUT_DIR, f"restaurants_from_{district}.json")
+        with open(output_file, "w", encoding="utf-8") as f:
+            json.dump(restaurant_list, f, ensure_ascii=False, indent=4)
+        print(f"Thu thập thành công {len(restaurant_list)} quán của quận {district} vào {output_file}\n")
 
 if __name__ == "__main__":
-    crawl_restaurants_list(total_pages=1)
+    crawl_restaurants_list(total_pages = 1)
+
