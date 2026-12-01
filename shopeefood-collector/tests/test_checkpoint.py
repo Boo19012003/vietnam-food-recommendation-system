@@ -3,9 +3,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from checkpoint import Checkpoint, classify, detail_row, review_rows, run_lock
-from collector_parser import normalize_body
-from collector_mvp import Capture, wait_pair
+from shopeefood.checkpoint import Checkpoint, classify, detail_row, review_rows, run_lock
+from shopeefood.parser import normalize_body
+from shopeefood.capture import Capture, wait_pair
 
 
 def event(kind, phase, eid, **kwargs):

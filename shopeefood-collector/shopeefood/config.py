@@ -40,7 +40,6 @@ def _load(path, batch=False):
     path = Path(path).resolve()
     obj = read_yaml(path)
     if not isinstance(obj, dict): raise ValueError('Invalid YAML sections')
-    location = obj.pop('location', None)
     if set(obj)-set(SECTIONS):
         raise ValueError('Invalid YAML sections')
     out = {}
@@ -72,13 +71,8 @@ def _load(path, batch=False):
         out['categories'] = categories or [out.pop('category', 'Trà Sữa')]
     elif categories is not None:
         if len(categories) != 1:
-            raise ValueError('Multiple categories: use task_manager.py --config CONFIG')
+            raise ValueError('Multiple categories: use python -m shopeefood.batch --config CONFIG')
         out['category'] = categories[0]
-    if location is not None:
-        from location_config import load_locations
-        loc_options=load_locations(location, path.parent, read_yaml)
-        if loc_options and not batch: raise ValueError('Location configuration requires task_manager.py')
-        out.update(loc_options)
     return out
 
 

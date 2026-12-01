@@ -4,11 +4,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from checkpoint import Checkpoint
-from collector_parser import RESTAURANT_FIELDS, REVIEW_FIELDS, save_csv
-from dataset_manager import DatasetManager
-from config_loader import load_config
-import collector_mvp
+from shopeefood.checkpoint import Checkpoint
+from shopeefood.parser import RESTAURANT_FIELDS, REVIEW_FIELDS, save_csv
+from shopeefood.dataset import DatasetManager
+from shopeefood.config import load_config
+from shopeefood import collection
 
 T='2026-11-30T10:00:00+07:00'
 def store(rid='1',name='Test',ts=T):
@@ -25,6 +25,40 @@ class Tests(unittest.TestCase):
         a,b=self.root/'old_restaurants.csv',self.root/'old_reviews.csv'
         save_csv(a,stores,RESTAURANT_FIELDS); save_csv(b,rows,REVIEW_FIELDS)
         return a,b
+
+    def test_category_is_saved_and_backfilled_from_checkpoint_config(self):
+        run = self.root / 'run'
+        run.mkdir()
+        checkpoint = Checkpoint(run, {
+            'category': 'Bún, Mì, Phở', 'restaurants': 1,
+            'min_reviews': 1, 'max_reviews': 1,
+        })
+        try:
+            attempt = checkpoint.begin()
+            checkpoint.commit(attempt, 'COMPLETED', {'restaurant_id': '1'},
+                              {**store(), 'category': 'Other'}, [review()])
+            restaurant, reviews = checkpoint.db.execute(
+                'SELECT restaurant, reviews FROM results'
+            ).fetchone()
+            self.assertEqual(json.loads(restaurant)['category'], 'Bún, Mì, Phở')
+            self.assertEqual(json.loads(reviews)[0]['category'], 'Bún, Mì, Phở')
+            # Simulate data already saved and synced before the category field was added.
+            with checkpoint.db:
+                checkpoint.db.execute('UPDATE results SET restaurant=?, reviews=?',
+                                      (json.dumps(store()), json.dumps([review()])))
+            checkpoint.export()
+            self.dm.import_csv(*self.csvs([store()], [review()]))
+            self.dm.sync_checkpoint(run)
+            self.dm.sync_checkpoint(run)
+            self.dm.export(self.root / 'out')
+            for folder in (run / 'processed', self.root / 'out'):
+                for name in ('restaurants.csv', 'reviews.csv'):
+                    with (folder / name).open(encoding='utf-8-sig', newline='') as stream:
+                        self.assertEqual([row['category'] for row in csv.DictReader(stream)],
+                                         ['Bún, Mì, Phở'])
+        finally:
+            checkpoint.close()
+
     def test_import_idempotent_and_orphan_recovery(self):
         a,b=self.csvs([store()],[review(),review(vid='2',text=''),review(rid='2')])
         self.dm.import_csv(a,b); self.dm.import_csv(a,b)
@@ -61,10 +95,10 @@ class Tests(unittest.TestCase):
         def simulate(args,output,cp,dataset):
             self.assertEqual(args.restaurants,1); self.assertEqual(args.max_reviews,200)
             attempt=cp.begin(); cp.commit(attempt,'COMPLETED',{'restaurant_id':'1'},store(),[review(vid=str(i+1)) for i in range(200)]); cp.finish(attempt,'COMPLETED','test')
-        with patch('sys.argv',['collector_mvp.py','--config',str(path),'--restaurants','1','--max-reviews','200']),patch('collector_mvp.run',side_effect=simulate): collector_mvp.main()
+        with patch('sys.argv',['shopeefood.collection','--config',str(path),'--restaurants','1','--max-reviews','200']),patch('shopeefood.collection.run',side_effect=simulate): collection.main()
         run=next((self.root/'runs').glob('run_*'))
         # Real run() must return before importing uiautomator2 when complete.
-        with patch('sys.argv',['collector_mvp.py','--resume',str(run)]): collector_mvp.main()
+        with patch('sys.argv',['shopeefood.collection','--resume',str(run)]): collection.main()
         self.assertEqual(self.dm.count_reviews('1'),200)
 
 if __name__=='__main__': unittest.main()

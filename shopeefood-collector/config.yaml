@@ -13,7 +13,7 @@ collection:
     - "Bún, Mì, Phở"
     - Cơm
 
-  restaurants_per_task: 50
+  restaurants_per_task: 60
   max_reviews: 300
 
 pagination:
@@ -25,9 +25,3 @@ pagination:
 storage:
   database: data/dataset.sqlite3
   export_dir: data/global_processed
-
-location:
-  enabled: true
-  config_file: locations.yaml
-  verification_timeout: 30
-  verification_tolerance_meters: 500

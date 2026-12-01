@@ -6,13 +6,13 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from checkpoint import Checkpoint, atomic_json, run_lock, now
-from config_loader import load_batch_config
-from restaurant_pagination import (DEFAULT_RESTAURANTS, MAX_RESTAURANTS,
+from .checkpoint import Checkpoint, atomic_json, run_lock, now
+from .config import load_batch_config
+from .restaurant_pagination import (DEFAULT_RESTAURANTS, MAX_RESTAURANTS,
                                   DEFAULT_MAX_LIST_SWIPES, DEFAULT_LIST_IDLE_LIMIT)
-from review_pagination import DEFAULT_MAX_REVIEWS, DEFAULT_MAX_SWIPES, MIN_REVIEWS
+from .review_pagination import DEFAULT_MAX_REVIEWS, DEFAULT_MAX_SWIPES, MIN_REVIEWS
 
-COLLECTOR = Path(__file__).resolve().with_name('collector_mvp.py')
+PROJECT_DIR = Path(__file__).resolve().parents[1]
 DEFAULTS = dict(avd=None, serial='emulator-5554', toolkit_exe=None,
                 restaurants=DEFAULT_RESTAURANTS, max_reviews=DEFAULT_MAX_REVIEWS,
                 max_swipes=DEFAULT_MAX_SWIPES, idle_limit=3,
@@ -21,16 +21,10 @@ DEFAULTS = dict(avd=None, serial='emulator-5554', toolkit_exe=None,
 MAX_RECOVERY_ATTEMPTS = 3
 
 
-def make_plan(path, restaurants=None, max_reviews=None, categories=None, location_ids=None):
+def make_plan(path, restaurants=None, max_reviews=None, categories=None):
     options = load_batch_config(path)
     root = Path(options.pop('output_dir', Path(path).resolve().parent/'data')).resolve()
     labels = options.pop('categories')
-    anchors = options.pop('locations', None)
-    settings = options.pop('location_settings', None)
-    if location_ids is not None:
-        if not anchors or len(set(location_ids)) != len(location_ids) or any(x not in {a['id'] for a in anchors} for x in location_ids):
-            raise ValueError('--location must select distinct enabled location IDs')
-        anchors = [a for a in anchors if a['id'] in location_ids]
     if categories is not None:
         if len(set(categories)) != len(categories) or any(x not in labels for x in categories):
             raise ValueError('--category must select distinct exact labels from config')
@@ -48,10 +42,9 @@ def make_plan(path, restaurants=None, max_reviews=None, categories=None, locatio
     cfg['dataset_export_dir'] = str(Path(cfg.get('dataset_export_dir') or root/'global_processed').resolve())
     if Path(cfg['dataset_db']).name.lower() == 'checkpoint.sqlite3':
         raise ValueError('Global database cannot be a checkpoint')
-    pairs = [(anchor,label) for anchor in (anchors or [None]) for label in labels]
     return root, {'version': 1, 'created_at': now(), 'tasks': [
-        {'id': f'{i:03d}', 'config': {**cfg, 'category': label, **({'anchor': anchor, 'location_settings': settings} if anchor else {})}}
-        for i,(anchor,label) in enumerate(pairs,1)]}
+        {'id': f'{i:03d}', 'config': {**cfg, 'category': label}}
+        for i,label in enumerate(labels,1)]}
 
 
 def read_plan(folder):
@@ -115,7 +108,7 @@ def collect_task(folder, plan, task, command, info, runner, auto_recover):
     for retries in range(MAX_RECOVERY_ATTEMPTS + 1):
         previous_attempt = info.get('attempt_id')
         try:
-            child = runner(command, check=False)
+            child = runner(command, check=False, cwd=PROJECT_DIR)
         except BaseException:
             publish(folder, plan)
             raise
@@ -131,8 +124,10 @@ def collect_task(folder, plan, task, command, info, runner, auto_recover):
             if stop.is_file():
                 failure = json.loads(stop.read_text(encoding='utf-8'))
             elif info['state'] == 'PARTIAL' and info['reason'] == 'review_loading_timeout':
-                failure = {'type': info['reason'], 'retryable': True,
-                           'source': 'review_pagination.py'}
+                partial = stop.with_name('partial.json')
+                stage = json.loads(partial.read_text(encoding='utf-8')).get('wait_stage') if partial.is_file() else None
+                failure = {'type': info['reason'], 'retryable': stage != 'unrecognized_screen',
+                           'source': 'review_pagination.py', 'wait_stage': stage}
         retry = not success and failure.get('retryable') is True and retries < MAX_RECOVERY_ATTEMPTS
         action = ('restart_and_resume' if retry else 'recovered' if success else
                   'retry_limit_reached' if failure.get('retryable') else 'manual_review')
@@ -145,39 +140,29 @@ def collect_task(folder, plan, task, command, info, runner, auto_recover):
         if not retry:
             return child, info
         publish(folder, plan)
-        # A fresh collector starts ShopeeFood with stop=True and uses the same checkpoint.
-        command = [arg for arg in command if arg not in {'--reuse-app', '--reuse-location'}]
 
 
 def execute(folder,plan,runner=subprocess.run, *, auto_recover=False):
     """Stop on first incomplete/failed task, even if collector returns exit code zero."""
-    if auto_recover and any(task['config'].get('anchor') for task in plan['tasks']):
-        raise ValueError('--auto-recover requires a batch using the current location')
     with run_lock(folder):
         # Prevent two batch supervisors using the same storage concurrently.
         db=Path(plan['tasks'][0]['config']['dataset_db'])
         guard=db.parent/(db.name+'.batch_lock')
         with run_lock(guard):
-            reuse_app = False
-            previous_anchor = None
             for task in plan['tasks']:
                 info=inspect_task(folder,task)
                 if info['state']=='COMPLETED':
                     print('[TASK_SKIP]',task['id'],info['category'],flush=True); continue
+                if task['config'].get('anchor') and info['completed'] < info['target']:
+                    raise ValueError('Automatic location switching was removed; start a new batch at the current app location')
                 run=task_dir(folder,task)
                 with run_lock(run):
                     if not (run/'checkpoint.sqlite3').exists():
                         cp=Checkpoint(run,task['config']); cp.close()
-                anchor = task['config'].get('anchor')
-                print('[TASK_START]',task['id'],info.get('location_id',''),info['category'],flush=True)
-                # Child owns its run lock; no automatic retries, even on transient failure.
-                command = [sys.executable, str(COLLECTOR)]
-                if reuse_app:
-                    command.append('--reuse-app')
-                if anchor and reuse_app and previous_anchor == anchor:
-                    command.append('--reuse-location')
-                command.extend(['--resume', str(run)])
-                did_collect = info['completed'] < info['target']
+                print('[TASK_START]',task['id'],info['category'],flush=True)
+                # The child owns its run lock.
+                command = [sys.executable, '-X', 'utf8', '-m', 'shopeefood.collection']
+                command.extend(['--resume', str(run.resolve())])
                 child, info = collect_task(folder, plan, task, command, info, runner, auto_recover)
                 if child.returncode != 0 or info['completed'] < info['target']:
                     print('[BATCH_PAUSED]',task['id'],info['reason'],'exit=',child.returncode,flush=True)
@@ -186,9 +171,6 @@ def execute(folder,plan,runner=subprocess.run, *, auto_recover=False):
                 # Zero exit also verifies the existing collector's sync/export succeeded.
                 atomic_json(run/'task_done.json',{'completed_at':now(),'completed':info['completed']})
                 publish(folder,plan)
-                if not anchor or did_collect:
-                    reuse_app = True
-                    previous_anchor = anchor
             print('[BATCH_DONE]',folder,flush=True)
             publish(folder,plan)
             return 0
@@ -205,9 +187,8 @@ def main():
     p.add_argument('--restaurants',type=int)
     p.add_argument('--max-reviews',type=int)
     p.add_argument('--category',action='append',help='Select an exact configured label; repeat to select multiple')
-    p.add_argument('--location', action='append', help='Select an enabled location ID; repeat')
     args=p.parse_args()
-    if not args.config and (args.dry_run or args.restaurants is not None or args.max_reviews is not None or args.category or args.location):
+    if not args.config and (args.dry_run or args.restaurants is not None or args.max_reviews is not None or args.category):
         p.error('Overrides and --dry-run require --config; resume uses frozen manifest')
     try:
         if args.status:
@@ -215,7 +196,7 @@ def main():
         if args.resume:
             folder=args.resume.resolve(); plan=read_plan(folder)
         else:
-            root,plan=make_plan(args.config,args.restaurants,args.max_reviews,args.category,args.location)
+            root,plan=make_plan(args.config,args.restaurants,args.max_reviews,args.category)
             if args.dry_run:
                 print(json.dumps(plan,ensure_ascii=False,indent=2)); return 0
             folder=root/'batches'/datetime.now().strftime('batch_%Y%m%d_%H%M%S_%f')

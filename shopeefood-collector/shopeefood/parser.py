@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 from collections import Counter
 
-RESTAURANT_FIELDS = ['restaurant_id','name','address','district','district_id','city','city_id','latitude','longitude','cuisine_type','category_ids','rating','review_count','collected_at','source_file']
-REVIEW_FIELDS = ['review_id','restaurant_id','review_text','rating','review_time','collected_at','source_file','source_page']
+RESTAURANT_FIELDS = ['restaurant_id','name','category','address','district','district_id','city','city_id','latitude','longitude','cuisine_type','category_ids','rating','review_count','collected_at','source_file']
+REVIEW_FIELDS = ['review_id','restaurant_id','category','review_text','rating','review_time','collected_at','source_file','source_page']
 # Mask common Vietnamese phone numbers and email addresses in free text.
 PHONE = re.compile(r'(?<!\d)(?:\+84|0084|0)(?:[ .-]?\d){9}(?!\d)')
 EMAIL = re.compile(r'\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b')
@@ -125,8 +125,12 @@ def export_processed(events_dir, excluded_restaurant_ids=(), review_request_ids=
     print('[EXPORT]',json.dumps(stats,ensure_ascii=False),flush=True)
     return stats
 
-if __name__=='__main__':
+def main():
     import argparse
     p=argparse.ArgumentParser(); p.add_argument('events_dir',type=Path); args=p.parse_args()
     if not args.events_dir.is_dir(): p.error('events_dir does not exist')
     export_processed(args.events_dir)
+
+
+if __name__ == '__main__':
+    main()

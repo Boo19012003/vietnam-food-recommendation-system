@@ -7,8 +7,14 @@ import re
 from pathlib import Path
 from datetime import datetime, timezone
 from contextlib import contextmanager
-from collector_parser import as_id, save_csv, RESTAURANT_FIELDS, REVIEW_FIELDS
-from review_pagination import progress, MIN_REVIEWS
+from .parser import as_id, save_csv, RESTAURANT_FIELDS, REVIEW_FIELDS
+from .review_pagination import progress, MIN_REVIEWS
+
+
+def with_category(row, category):
+    if isinstance(category, str) and category.strip():
+        return {**row, 'category': category}
+    return row
 
 
 def now():
@@ -106,6 +112,9 @@ class Checkpoint:
             count = len({as_id(r['review_id']) for r in reviews})
             if count != len(reviews) or not self.config['min_reviews'] <= count <= self.config['max_reviews']:
                 raise ValueError('Invalid committed review count')
+            category = self.config.get('category')
+            restaurant = with_category(restaurant, category)
+            reviews = [with_category(row, category) for row in reviews]
         elif restaurant is not None or reviews:
             raise ValueError('Skipped rows must not enter final dataset')
         with self.db:
@@ -115,10 +124,12 @@ class Checkpoint:
 
     def export(self):
         restaurants, reviews, report = [], [], []
+        category = self.config.get('category')
         for state, info, store, rows in self.db.execute('SELECT state,report,restaurant,reviews FROM results ORDER BY restaurant_id'):
             report.append(json.loads(info))
             if state == 'COMPLETED':
-                restaurants.append(json.loads(store)); reviews.extend(json.loads(rows))
+                restaurants.append(with_category(json.loads(store), category))
+                reviews.extend(with_category(row, category) for row in json.loads(rows))
         out = self.folder/'processed'; out.mkdir(exist_ok=True)
         save_csv(out/'restaurants.csv',restaurants,RESTAURANT_FIELDS)
         save_csv(out/'reviews.csv',reviews,REVIEW_FIELDS)
@@ -171,7 +182,7 @@ def classify(result, actual, minimum=MIN_REVIEWS):
     return 'PARTIAL'
 
 
-if __name__=='__main__':
+def main():
     import argparse
     p=argparse.ArgumentParser(description='Rebuild CSVs from committed local checkpoint (no network)')
     p.add_argument('run',type=Path); args=p.parse_args()
@@ -180,3 +191,7 @@ if __name__=='__main__':
         cp=Checkpoint(args.run)
         try: cp.export()
         finally: cp.close()
+
+
+if __name__ == '__main__':
+    main()

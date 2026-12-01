@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections import Counter
 from contextlib import closing
-from collector_parser import RESTAURANT_FIELDS, REVIEW_FIELDS, as_id, mask_text, save_csv
-from checkpoint import atomic_json, run_lock
+from .parser import RESTAURANT_FIELDS, REVIEW_FIELDS, as_id, mask_text, save_csv
+from .checkpoint import atomic_json, run_lock, with_category
 
 
 def stamp(value):
@@ -64,6 +64,16 @@ class DatasetManager:
             self.db.execute('INSERT INTO restaurants VALUES (?,?,?) ON CONFLICT(restaurant_id) DO UPDATE SET collected_at_utc=excluded.collected_at_utc,payload=excluded.payload WHERE excluded.collected_at_utc > restaurants.collected_at_utc', (rid,ts,payload))
         else:
             self.db.execute('INSERT INTO reviews VALUES (?,?,?,?,?) ON CONFLICT(restaurant_id,review_id) DO UPDATE SET collected_at_utc=excluded.collected_at_utc,has_text=excluded.has_text,payload=excluded.payload WHERE excluded.collected_at_utc > reviews.collected_at_utc', (rid,review_id,ts,int(bool((row['review_text'] or '').strip())),payload))
+        if row['category']:
+            table = 'restaurants' if kind == 'restaurant' else 'reviews'
+            review_filter = ' AND review_id=?' if kind == 'review' else ''
+            key = (rid, ts, review_id) if review_filter else (rid, ts)
+            self.db.execute(
+                f"""UPDATE {table} SET payload=json_set(payload, '$.category', ?)
+                    WHERE restaurant_id=? AND collected_at_utc=?{review_filter}
+                      AND COALESCE(json_extract(payload, '$.category'), '')=''""",
+                (row['category'], *key),
+            )
         self.db.execute('INSERT OR IGNORE INTO provenance VALUES (?,?,?,?,?,?)', (kind,rid,review_id,str(origin),str(row['source_file'] or ''),ts))
 
     def import_csv(self, restaurants, reviews):
@@ -93,12 +103,13 @@ class DatasetManager:
             params = ()
             if restaurant_id is not None: query += ' AND restaurant_id=?'; params = (as_id(restaurant_id),)
             cfg=json.loads(cp.execute("SELECT value FROM meta WHERE key='config'").fetchone()[0])
+            category = cfg.get('category')
             with self.db:
                 for rid,store,rows,report in cp.execute(query,params):
                     rid=as_id(rid); store=json.loads(store); rows=json.loads(rows)
                     if as_id(store['restaurant_id'])!=rid or not isinstance(rows,list) or any(as_id(r['restaurant_id'])!=rid for r in rows): raise ValueError('Checkpoint restaurant mismatch')
-                    self._put(store,'restaurant',run)
-                    for row in rows: self._put(row,'review',run)
+                    self._put(with_category(store, category),'restaurant',run)
+                    for row in rows: self._put(with_category(row, category),'review',run)
                     if cfg.get('anchor'):
                         evidence=json.loads(report).get('location_evidence')
                         if not isinstance(evidence,dict) or evidence.get('location_id')!=cfg['anchor']['id']:

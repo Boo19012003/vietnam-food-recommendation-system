@@ -49,16 +49,21 @@ class Candidate:
     node: object
 
 
+def category_viewport(root):
+    scrolls = [node for node in root.iter('node') if visible(node)
+               and node.get('class') == 'android.widget.ScrollView'
+               and node.get('scrollable') == 'true' and bounds(node)]
+    return scrolls[0] if len(scrolls) == 1 else None
+
+
 def category_snapshot(root):
     """Return list viewport and visible name nodes. Fail closed on ambiguous UI."""
     nodes = [n for n in root.iter('node') if visible(n)]
     if not CATEGORY_LABELS.issubset({n.get('content-desc') for n in nodes}):
         raise RuntimeError('Category tabs not recognized; stop')
-    scrolls = [n for n in nodes if n.get('class') == 'android.widget.ScrollView'
-               and n.get('scrollable') == 'true' and bounds(n)]
-    if len(scrolls) != 1:
+    scroll = category_viewport(root)
+    if scroll is None:
         raise RuntimeError('Category list viewport missing or ambiguous; stop')
-    scroll = scrolls[0]
     viewport = bounds(scroll)
     found = {}
     for parent in scroll.iter('node'):
@@ -117,8 +122,8 @@ class RestaurantNavigator:
         self.seen_ids.add(rid)
         return True
 
-    def next_candidate(self, controller, capture=None, *, advance_list=False):
-        """Find a new visible card, optionally scrolling before checking the cards.
+    def next_candidate(self, controller, capture=None):
+        """Find a new visible card before scrolling to the next viewport.
         Returns Candidate or None (see stop_reason). A name is a temporary key.
         Caller must validate the actual ID from a successful detail response.
         """
@@ -135,17 +140,20 @@ class RestaurantNavigator:
             return None
         self.stop_reason = None
         _, cards = snap()
+        if self.visits == 0 and not cards:
+            deadline = time.monotonic() + self.settle_timeout
+            while not cards and time.monotonic() < deadline:
+                time.sleep(self.poll_interval)
+                _, cards = snap()
         while True:
-            if not advance_list:
-                for c in cards:
-                    k = key(c.name)
-                    if k not in self.seen_names:
-                        self.seen_names.add(k)
-                        self.visits += 1
-                        self.idle = 0
-                        print(f'[DISCOVERY] visit={self.visits} name={c.name}', flush=True)
-                        return c
-            advance_list = False
+            for c in cards:
+                k = key(c.name)
+                if k not in self.seen_names:
+                    self.seen_names.add(k)
+                    self.visits += 1
+                    self.idle = 0
+                    print(f'[DISCOVERY] visit={self.visits} name={c.name}', flush=True)
+                    return c
             if self.list_swipes >= self.max_list_swipes:
                 self.stop_reason = 'list_swipe_limit'
                 return None

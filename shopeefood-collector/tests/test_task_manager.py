@@ -8,10 +8,10 @@ from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from checkpoint import Checkpoint, atomic_json
-from config_loader import load_config, load_batch_config
-from dataset_manager import DatasetManager
-import task_manager as tm
+from shopeefood.checkpoint import Checkpoint, atomic_json
+from shopeefood.config import load_config, load_batch_config
+from shopeefood.dataset import DatasetManager
+from shopeefood import batch as tm
 
 
 class BatchTests(unittest.TestCase):
@@ -46,15 +46,13 @@ class BatchTests(unittest.TestCase):
             with self.assertRaises(ValueError): tm.make_plan(self.config)
     def test_dry_run_no_writes(self):
         other=self.root/'dry.yaml'; other.write_text('project:\n  output_dir: dry\ncollection:\n  categories: [Cơm]\n',encoding='utf-8')
-        with patch('sys.argv',['task_manager.py','--config',str(other),'--dry-run','--restaurants','1']),redirect_stdout(StringIO()):
+        with patch('sys.argv',['shopeefood.batch','--config',str(other),'--dry-run','--restaurants','1']),redirect_stdout(StringIO()):
             self.assertEqual(tm.main(),0)
         self.assertFalse((self.root/'dry').exists())
     def test_sequential_and_resume(self):
         calls=[]
-        reuse_flags=[]
-        def run(argv,check):
+        def run(argv, check, cwd):
             folder=Path(argv[-1]); calls.append(folder.name)
-            reuse_flags.append('--reuse-app' in argv)
             if folder.name=='002' and calls.count('002')==1:
                 cp=Checkpoint(folder); a=cp.begin(); cp.finish(a,'PARTIAL','review_loading_timeout'); cp.close()
                 return SimpleNamespace(returncode=0)
@@ -65,23 +63,22 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(tm.snapshot(self.folder,self.plan)['tasks'][1]['state'],'PARTIAL')
         self.assertEqual(tm.execute(self.folder,tm.read_plan(self.folder),run),0)
         self.assertEqual(calls,['001','002','002'])
-        self.assertEqual(reuse_flags,[False,True,False])
         self.assertEqual(tm.snapshot(self.folder,self.plan)['completed_tasks'],2)
         self.assertEqual(tm.execute(self.folder,self.plan,run),0)
         self.assertEqual(len(calls),3)
     def test_child_error_even_after_commit_recover_sync(self):
         calls=[]
-        def fail(argv,check):
+        def fail(argv, check, cwd):
             path=Path(argv[-1]); calls.append(path.name); self.fake_commit(path,'1')
             return SimpleNamespace(returncode=1)
         self.assertEqual(tm.execute(self.folder,self.plan,fail),1)
         self.assertEqual(calls,['001'])
         self.assertEqual(tm.snapshot(self.folder,self.plan)['tasks'][0]['state'],'SYNC_PENDING')
         # Real child process with completed checkpoint: runs offline, syncs and exports.
-        def recover(argv,check):
+        def recover(argv, check, cwd):
             path=Path(argv[-1]); calls.append(path.name)
             if path.name=='002': self.fake_commit(path,'2')
-            return subprocess.run(argv,check=check,capture_output=True,text=True)
+            return subprocess.run(argv, check=check, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(tm.execute(self.folder,self.plan,recover),0)
         dm=DatasetManager(self.plan['tasks'][0]['config']['dataset_db'])
         try:
@@ -92,12 +89,12 @@ class BatchTests(unittest.TestCase):
         self.config.write_text('collection:\n  categories: [Other]\n',encoding='utf-8')
         self.assertEqual(tm.read_plan(self.folder),self.plan)
 
-    def test_recovery_restarts_without_app_reuse(self):
+    def test_recovery_reuses_the_same_collector_command(self):
         calls = []
 
-        def run(argv, check):
+        def run(argv, check, cwd):
             folder = Path(argv[-1])
-            calls.append((folder.name, '--reuse-app' in argv))
+            calls.append(argv)
             if len(calls) == 2:
                 cp = Checkpoint(folder)
                 try:
@@ -109,7 +106,8 @@ class BatchTests(unittest.TestCase):
             return SimpleNamespace(returncode=0)
 
         self.assertEqual(tm.execute(self.folder, self.plan, run, auto_recover=True), 0)
-        self.assertEqual(calls, [('001', False), ('002', True), ('002', False)])
+        self.assertEqual([Path(argv[-1]).name for argv in calls], ['001', '002', '002'])
+        self.assertEqual(calls[1], calls[2])
         entries = (self.folder / 'recovery.jsonl').read_text(encoding='utf-8').splitlines()
         self.assertEqual([json.loads(line)['action'] for line in entries],
                          ['restart_and_resume', 'recovered'])
@@ -122,7 +120,7 @@ class BatchTests(unittest.TestCase):
                 batch = self.folder / str(retryable)
                 calls = []
 
-                def run(argv, check):
+                def run(argv, check, cwd):
                     folder = Path(argv[-1])
                     calls.append(folder.name)
                     cp = Checkpoint(folder)
@@ -143,7 +141,7 @@ class BatchTests(unittest.TestCase):
 
     def test_no_advance_on_discovery_pause(self):
         calls=[]
-        def run(argv,check):
+        def run(argv, check, cwd):
             folder=Path(argv[-1]); calls.append(folder.name)
             cp=Checkpoint(folder); a=cp.begin(); cp.finish(a,'PAUSED','list_swipe_limit'); cp.close()
             return SimpleNamespace(returncode=0)
