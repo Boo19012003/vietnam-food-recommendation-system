@@ -221,4 +221,9 @@ __marimo__/
 
 # Folder
 Docs/
-crawler/data/*
+
+# Local data directories at any depth
+data/
+
+# ShopeeFood Collector logs
+shopeefood-collector/logs/*.log
