@@ -1,0 +1,27 @@
+
+project:
+  output_dir: data
+
+emulator:
+  avd: Pixel_6
+  serial: emulator-5554
+  toolkit_exe: null
+
+collection:
+  categories:
+    - Trà Sữa
+    - "Bún, Mì, Phở"
+    - Cơm
+
+  restaurants_per_task: 60
+  max_reviews: 300
+
+pagination:
+  max_review_swipes: 120
+  review_idle_limit: 3
+  max_list_swipes: 500
+  list_idle_limit: 5
+
+storage:
+  database: data/dataset.sqlite3
+  export_dir: data/global_processed

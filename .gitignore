@@ -218,3 +218,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Folder
+Docs/
+
+# Local data directories at any depth
+data/
+
+# ShopeeFood Collector logs
+shopeefood-collector/logs/*.log

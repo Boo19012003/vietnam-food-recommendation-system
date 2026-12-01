@@ -1,0 +1,1 @@
+"""ShopeeFood collection tools."""
