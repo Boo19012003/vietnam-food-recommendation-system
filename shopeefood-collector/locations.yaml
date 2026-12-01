@@ -1,0 +1,10 @@
+locations:
+  - {id: loc_001, name: Landmark 81, latitude: 10.7951, longitude: 106.7221, enabled: true}
+  - {id: loc_002, name: Khu Bình Lợi, latitude: 10.8313, longitude: 106.7036, enabled: true}
+  - {id: loc_003, name: Ga Metro Ba Son, latitude: 10.7819, longitude: 106.7079, enabled: true}
+  - {id: loc_004, name: Chợ Nguyễn Văn Trỗi, latitude: 10.7864, longitude: 106.6800, enabled: true}
+  - {id: loc_005, name: Nguyễn Gia Trí, latitude: 10.8042, longitude: 106.7160, enabled: true}
+  - {id: loc_006, name: Chợ Bà Chiểu, latitude: 10.8025, longitude: 106.6986, enabled: true}
+  - {id: loc_007, name: Chợ Bến Thành, latitude: 10.7725, longitude: 106.6989, enabled: true}
+  - {id: loc_008, name: Chợ Bàn Cờ, latitude: 10.7692, longitude: 106.6811, enabled: true}
+  - {id: loc_009, name: Chợ Tân Định, latitude: 10.7902, longitude: 106.6905, enabled: true}
