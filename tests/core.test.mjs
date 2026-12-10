@@ -1,0 +1,23 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {csv,assemble,parse} from '../scripts/ingest.mjs';import {norm,signals,wanted,makeIndex,rank,summarize,distance} from '../src/engine.mjs';
+// Synthetic fixtures ONLY: not deployed or claimed as actual customer reviews.
+const source={name:'ShopeeFood'};const files=[{source,tables:[[{RestaurantID:'1','Restaurant Name':'Cà phê A',Address:'Bình Thạnh, TP.HCM',latitude:10.8,longitude:106.7,Price:'20k - 40k'},{RestaurantID:'2','Restaurant Name':'Cà phê B',Address:'Quận 1, TP.HCM',latitude:10.77,longitude:106.69,Price:'60k - 90k'}],[{RestaurantID:'1',Comment:'Quán yên tĩnh, có ổ cắm, wifi mạnh, giá rẻ.'},{RestaurantID:'1',Comment:'Quán yên tĩnh, có ổ cắm, wifi mạnh, giá rẻ.'},{RestaurantID:'2',Comment:'Quán không yên tĩnh, không có ổ cắm, wifi yếu, giá cao.'}]]}];
+const {places,accepted}=assemble(files);const index=makeIndex(places);const search=opts=>rank(places,index,opts);
+test('Vietnamese diacritics',()=>assert.equal(norm('Đồ uống, CÀ PHÊ'),'do uong ca phe'));
+test('quoted CSV, CRLF, multiline, escaped quotes',()=>assert.deepEqual([...csv('Name,Comment\r\nA,"Hello,\n""world"""\r\n')],[{name:'A',comment:'Hello,\n"world"'}]));
+test('restaurant-review join + deduplication',()=>{assert.equal(places.length,2);assert.equal(accepted,2);assert.equal(places[0].priceMax,40000);});
+test('nested Foody comments',()=>{const a=assemble([{source:{name:'Foody',city:'hcm'},tables:[[{id:7,name:'Test',comments:JSON.stringify([{Comment:'Quán đẹp và đồ uống ngon.'}])}]]}]);assert.equal(a.accepted,1);assert.equal(a.places[0].city,'hcm');});
+test('negative aspect signals',()=>{const a=signals('Không yên tĩnh, không có ổ cắm, wifi yếu');assert.equal(a.quiet[0],0);assert.ok(a.quiet[1]);assert.equal(a.outlets[0],0);assert.ok(a.wifi[1]);});
+test('positive aspects',()=>{const a=signals('Yên tĩnh, giá rẻ, wifi mạnh');assert.ok(a.quiet[0]);assert.ok(a.budget[0]);assert.ok(a.wifi[0]);});
+test('query aspect matching',()=>assert.deepEqual(wanted('hoc bai, wifi, o cam'),['quiet','wifi','outlets']));
+test('positive evidence outranks contradictory review',()=>assert.equal(search({query:'cà phê yên tĩnh có wifi ổ cắm giá rẻ'})[0].name,'Cà phê A'));
+test('accentless query consistent',()=>assert.deepEqual(search({query:'cafe yen tinh wifi'}).map(x=>x.id),search({query:'cafe yên tĩnh wifi'}).map(x=>x.id)));
+test('budget and area',()=>assert.equal(search({budget:50000,area:'binh thanh'}).length,1));
+test('GPS radius',()=>assert.equal(search({anchor:[10.8,106.7],radius:1}).length,1));
+test('GPS zero',()=>assert.equal(distance([10,106],[10,106]),0));
+test('extractive summary',()=>assert.equal(summarize(places[0].reviews,'wifi')[0].text,places[0].reviews[0].text));
+test('unknown source filtered',()=>assert.equal(search({source:'Foody'}).length,0));
+test('unknown city and other city',()=>{const r=assemble([{source,tables:[[{name:'U',text:'Quán rất ngon và sạch.'},{name:'H',address:'Hà Nội',text:'Quán rất ngon và sạch.'}]]}]);assert.equal(r.places.length,1);assert.equal(r.places[0].city,'unknown');assert.equal(rank(r.places,makeIndex(r.places),{cityOnly:true}).length,0);});
+test('review privacy scrub',()=>{const r=assemble([{source,tables:[[{name:'U',text:'Quán ngon, số 0901234567, mail test@example.com.'}]]}]);assert.ok(!r.places[0].reviews[0].text.includes('0901234567'));assert.ok(!r.places[0].reviews[0].text.includes('@'));});
+test('empty input never makes data',()=>assert.deepEqual(assemble([]),{places:[],accepted:0}));
+test('top-k limit',()=>{const p=Array.from({length:15},(_,i)=>({...places[0],id:String(i),name:'Test '+i}));const ix=makeIndex(p);for(const limit of [5,7,10])assert.equal(rank(p,ix,{limit}).length,limit);});
+test('JSON parser',()=>assert.deepEqual(parse('{"data":[{"name":"A"}]}','a.json'),[{name:'A'}]));
