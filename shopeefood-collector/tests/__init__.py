@@ -1,1 +1,0 @@
-"""Offline collector tests."""
