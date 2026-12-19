@@ -1,1 +1,30 @@
-{}
+{
+  "gboard": [
+    "Chào mừng bạn đến với bảng nhớ tạm của Gboard, bất kỳ văn bản nào bạn sao chép sẽ được lưu tại đây.",
+    "Sử dụng biểu tượng chỉnh sửa để ghim, thêm hoặc xóa đoạn.",
+    "Nhấn vào một đoạn để dán vào hộp văn bản.",
+    "Chạm và giữ một đoạn để ghim đoạn đó. Các đoạn đã bỏ ghim sẽ bị xóa sau 1 giờ."
+  ],
+  "reward": "(?<!\\w)(?:hình ảnh(?: và video)?|video|đánh giá|review) (?:chỉ )?(?:mang |có )?tính(?: chất)? (?:nhận xu|minh h[oọ]a)(?: thôi)?(?!\\w)(?:[.!?]+(?=\\s|$))?",
+  "suspected": [
+    "\\b(?:viettel|mobifone|vinaphone|gói cước|data tốc độ cao|soạn .{1,20} gửi \\d{3,5}|định danh điện tử|nước hoa|bleu de chanel|bộ sưu tập|túi xách|ốp daisy|vòi xịt bồn cầu|căn cước công dân|galaxy play|đề nghị toàn dân|câu lệnh mỗi đầu tin nhắn|bảng nhớ tạm|gboard)\\b|\\[(?:qc|tb)\\]",
+    "\\b(?:sản phẩm (?:đúng|giống) (?:như )?mô tả|sản phẩm (?:rất )?(?:xinh|đẹp)|hàng (?:rất )?đẹp|thiết kế tinh tế|nhà cung cấp|nhà sản xuất|sàn thương mại điện tử|sản phẩm chất lượng|sản phẩm đáng trải nghiệm|sản phẩm vượt xa|trải nghiệm sử dụng)\\b"
+  ],
+  "verified_full_text": [
+    "[qc] cơ hội trúng xe máy honda sh 125i phiên bản thể thao khi hòa mạng combo internet + truyền hình hoặc combo internet + camera viettel và đóng trước cước từ 6 tháng, giá chỉ từ 215.000đ/tháng. chương trình áp dụng tại tp. *** từ 1/4 - 31/12/2026. chi tiết gọi 18008168 (0đ). từ chối quảng cáo, soạn tc3 gửi 199.",
+    "aldo giới thiệu bộ sưu tập xuân hè 2026 cập nhật những chuyển động thời trang mới nhất - nơi giày dép và túi xách trở thành điểm nhấn hoàn thiện phong cách hiện đại.bộ sưu tập hội tụ loạt thiết kế đa dạng từ túi đeo chéo đến giày cao gót và sneaker thời trang, nổi bật với phom dáng tinh giản và tinh thần đương đại. mỗi item được tạo nên để hòa nhịp cùng mùa xuân tràn đầy sức sống, giúp bạn tự tin thể hiện phong cách trong mọi khoảnh khắc.aldo",
+    "bạn hãy để lại bình luận tại đây nhé! mọi thắc mắc về đơn hàng, bạn vui lòng liên hệ shopeefood bằng cách chọn hỗ trợ tại góc phải màn hình",
+    "cam rực rỡ như ánh nắng đầu ngày 🍊 chiếc ốp daisy nhỏ xinh khiến mọi thứ trở nên vui tươi hơn — nhẹ nhàng, trẻ trung nhưng vẫn có chút sang. sự kết hợp giữa cam và trắng mang lại cảm giác vừa năng lượng, vừa ấm áp – như một lời chào cho ngày mới đầy năng lượng ☀️",
+    "create a vertical portrait shot in 1080x1920 format, characterized by stark cinematic lighting and intense contrast. captured with a slightly low, upward-facing angle that dramatizes the subject’s jawline and neck, the composition evokes quiet dominance and sculptural elegance. the background is a deep, saturated crimson red, creating a bold visual clash with the model’s luminous skin and dark wardrobe",
+    "câu lệnh mỗi đầu tin nhắn của {{char}} 📍địa điểm hiện tại 👕quần áo của {{char hoặc user}} - mặc những gì, đủ hay thiếu ⏱️thời gian hiện tại và tự cộng thêm",
+    "câu lệnh mỗi đầu tin nhắn của {{char}}: 📍địa điểm hiện tại. 👕quần áo của {{char}} - mặc những gì, đủ hay thiếu. ⏱️thời gian hiện tại và tự cộng thêm.",
+    "hàng rất đẹp rất giống hình nói chung là hài lòng với sản phẩm này",
+    "khoá học thực hành 21 ngày thịnh vượng dựa trên nội dung của depaak chopra. trong này có câu khẳng định thịnh vượng đi kèm (những trí tuệ chắt lọc từ khoá 21 ngày) để nghe hàng ngày, giúp năng lượng mạnh mẽ hơn. link ngày đầu tiên https://www.facebook.com/share/p/1futn3sc7n/?mibextid=wwxifr link câu khẳng định: https://youtu.be/537uplg34zk?si=sxmeuhwid2s-3-ec",
+    "mẹ em là một người phụ nữ tuyệt vời. mẹ không chỉ là chỗ dựa vững chắc cho gia đình mà còn là người bạn thân thiết của em. mẹ có đôi tay ấm áp, luôn lo lắng cho em từng miếng ăn giấc ngủ. mẹ dạy em những điều hay lẽ phải, giúp em trở thành một người có ích cho xã hội. em yêu mẹ nhiều lắm!",
+    "thành phố khuyến nghị cơ quan, tổ chức khẩn trương thực hiện việc đăng ký tài khoản định danh điện tử cho đơn vị để sớm hưởng những tiện ích, kết nối được với các thông tin hữu ích của định danh điện tử đem lại.",
+    "topic này sẽ tổng hợp 3 cách làm bánh canh ngon lẫy lừng như bánh canh giò heo miền nam, bánh canh cá lóc và cách nấu bánh canh chả cá nha trang + đà nẵng, với 3 cách nấu bánh canh ngon này sẽ tăng thêm sự lựa chọn khẩu phần và hương vị của mỗi loại bánh canh từng vùng miền khác nhau.",
+    "từ những hương thơm dịu nhẹ ban đầu, bleu de chanel lại đưa chúng ta đến với cảm giác cay nồng, mạnh mẽ của gừng kết hợp với hương iso e super, nhục đậu khấu và hoa nhài. nhóm mùi hương này thuộc hương liệu á đông – oriental"
+  ],
+  "generic": "(?:(?:ok(?:e|ay)?|tốt|tuyệt vời|hài lòng|ưng ý|xuất sắc|đỉnh|cảm ơn(?: quán| shop| tiệm)?|sẽ ủng hộ(?: tiếp| quán| shop)?|ủng hộ quán|sẽ mua lại|sẽ đặt lại|[1-5] sao|cho (?:quán |shop )?5 sao|hihi|haha|hi|ha|iu|yêu)(?: (?:nha|nhé|ạ|lắm|quá|nhiều|luôn|rất nhiều))?)(?: (?:(?:ok(?:e|ay)?|tốt|hihi|haha|hi|ha)))*",
+  "reward_only": "(?:hình ảnh(?: video)?|ảnh(?: video)?|video|đánh giá|review) (?:chỉ )?(?:mang |có )?tính(?: chất)? (?:nhậ+n+ xu|minh họa|minh hoạ)(?: thôi| nha| nhé| ạ)?"
+}
